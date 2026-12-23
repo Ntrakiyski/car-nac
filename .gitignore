@@ -1,0 +1,15 @@
+/.venv/
+/workspace/
+/backups/
+/logs/
+/private/
+.env
+.env.*
+*.pem
+*.key
+*.bin
+*.img
+*.dump
+*.log
+.DS_Store
+__pycache__/
