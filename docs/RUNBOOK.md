@@ -17,17 +17,39 @@ bash scripts/preflight-mac.sh
 
 The setup keeps the three upstream repos in workspace/ and records their commit IDs. Inspect logs/upstream-revisions.txt and review the checked-out sources. No automatic updates.
 
-## 2. Board verification
+## 2. Verify and flash the ESP32-S3
 
-Connect the N16R8 using the data cable and hub, identify the native USB port, and compare the serial-device list before and after.
+Connect the N16R8 board to the Mac using its port labelled USB (native USB), not COM (CH343P USB-UART). The data cable and hub must support data.
 
 ```bash
 ls /dev/cu.*
-source .venv/bin/activate
-python -m esptool version
 ```
 
-The board must have 16 MB flash. Consult the manufacturer's port labeling; do not confuse native USB and UART. Refer to the checked-out [Open My NAC README](https://github.com/ludwig-v/open-my-nac#readme) for board firmware requirements and programming documentation. This project does not package or automate the third-party jailbreak or its payload.
+Identify the newly appearing /dev/cu.usbmodem... port. The device name can change after reset. Check the ESP32 chip and 16 MB flash using the project venv:
+
+```bash
+source .venv/bin/activate
+python -m esptool --chip esp32s3 -p /dev/cu.usbmodemXXXX flash_id
+```
+
+The flash ID command does not independently verify PSRAM; N16R8 is the 16 MB flash / 8 MB PSRAM module designation.
+
+This runbook was checked against Open My NAC commit `7ada413c2b77047533d8cb4aa3bba4805a468540`. If the local checkout differs, first ensure it has no uncommitted changes, then:
+
+```bash
+git -C workspace/open-my-nac status --short
+git -C workspace/open-my-nac fetch origin main
+git -C workspace/open-my-nac checkout --detach 7ada413c2b77047533d8cb4aa3bba4805a468540
+git -C workspace/open-my-nac rev-parse HEAD
+```
+
+Only checkout the reviewed revision when the working tree is clean. Flash using the guarded script:
+
+```bash
+bash scripts/flash-open-my-nac.sh /dev/cu.usbmodemXXXX
+```
+
+It checks the target port, expected upstream revision and prebuilt files, reads flash ID, and requires typing FLASH. The upstream flashing command writes four images at offsets 0x0, 0x8000, 0xf000 and 0x20000. Expect four `Hash of data verified.` confirmations. It flashes the ESP32 only, not the vehicle. Do not connect it to the car until the NAC firmware and recovery/security plan have been confirmed.
 
 ## 3. Vehicle and access
 
@@ -68,7 +90,7 @@ Keep copies offline; do not commit them. A successful hash does not guarantee a 
 
 Review upstream feature 03 installer, firmware detection, framework, payload and uninstaller together at the recorded revision. The installer writes persistent files and services. Do not mix other authors' patches. Use the upstream documented file-transfer and installation procedure only after compatibility, security, backup and recovery gates pass. The entire NAC_UNCHAINED folder, including _framework, is required. The README uses /var/temp/NAC_UNCHAINED while community posts use /var/tmp/NAC_UNCHAINED; inspect the actual filesystem and do not assume equivalence.
 
-The upstream commands below are for an already authorized, prepared NAC shell in the copied project directory, not the Mac Terminal:
+The upstream command below is for an already authorized, prepared NAC shell in the copied project directory, not the Mac Terminal:
 
 ```sh
 sh install-all.sh 03
@@ -86,9 +108,13 @@ sh uninstall-all.sh 03
 
 It removes the feature, not necessarily SSH or the jailbreak. Confirm whether authorized administrative access should be removed after the work. Do not blindly restore raw flash or modify bootloader/kernel.
 
+## Security note
+
+Open My NAC's current README says the resulting NAC exposes SSH on port 22 with no password by default. Anyone who can reach that network can obtain a root shell. Do not bridge the NAC/ESP network to your home or public network. Before connecting it to any other network, secure SSH with key-only access or an appropriate password and firewall policy, and verify that the security change works. If you cannot confidently administer Linux SSH and firewall settings, have a qualified technician handle this stage.
+
 ## Sources
 
-- https://github.com/ludwig-v/open-my-nac
+- https://github.com/ludwig-v/open-my-nac (reviewed commit: 7ada413c2b77047533d8cb4aa3bba4805a468540)
 - https://github.com/morcibacsi/psa-nac-toolbox/blob/main/manager/README.md
 - https://github.com/morcibacsi/psa-nac-toolbox/blob/main/manager/src/nac_manager/backup.py
 - https://github.com/Omelnyk55/nac_unchained/blob/main/03_True_Fullscreen/about.txt
