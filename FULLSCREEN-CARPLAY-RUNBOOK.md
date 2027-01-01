@@ -6,30 +6,64 @@ Result: wired CarPlay visibly fills the display, without the factory side panels
 
 This is a record of one owner-authorized installation, not universal compatibility certification. Physical NAC hardware revision remains unconfirmed. Full recovery image and tested disaster recovery are unavailable. Work parked with stable power. Do not publish factory binaries, dumps, credentials or identifying device data.
 
-## Category 1 — Before plugging the ESP32 into the vehicle
+## Prerequisites
 
-1. Confirm normal wired CarPlay works with the intended iPhone and data cable. Record firmware and display configuration.
-2. Prepare the ESP32 using the upstream [Open My NAC documentation](https://github.com/ludwig-v/open-my-nac), using the correct board and release. The successful session used v1.6.0. Use only on equipment you own or are authorized to service. Initial flashing commands were not captured in this runbook; follow the release-specific upstream instructions rather than guessing flash offsets.
-3. Prepare the Mac workspace and private backup directory. If repositories already exist, reuse them.
+### Hardware
+
+- MacBook or another laptop with a terminal, Wi-Fi and a USB port.
+- ESP32-S3 DevKitC-1, **N16R8 (16 MB flash / 8 MB PSRAM)**. The successful session used this board and Open My NAC v1.6.0. Do not assume another ESP32 model is compatible.
+- USB-C **data** cable for connecting/programming the ESP32 from the laptop. Charge-only cables are unsuitable. Use the board port specified by its Open My NAC build instructions; do not guess between ports labelled COM and USB.
+- Suitable USB cable/adapter to connect the ESP32 to the vehicle's USB port, as specified by the board and Open My NAC instructions.
+- iPhone that supports wired CarPlay and a known-good USB **data** cable for the vehicle's normal CarPlay port.
+- Optional but strongly recommended: a compatible 64 GB USB flash drive for a complete eMMC image. The NAC eMMC is approximately 31 GB; allow room for the image and filesystem overhead. The successful session did **not** obtain a full image.
+- Optional: a suitable vehicle battery support unit for extended stationary work, used according to its manufacturer. Do not rely on an unstable or nearly discharged vehicle battery.
+
+### Software and access
+
+- macOS Terminal (or equivalent shell), Git, Python 3, OpenSSH client, `tar`, `shasum` and standard command-line utilities.
+- Access to the owner's GitHub repositories and the upstream Open My NAC project.
+- Wi-Fi on the laptop to join the ESP32 maintenance access point.
+- A private local backup directory outside the public Git repository. Keep original NAC binaries, filesystem inventories and device identifiers private; do not commit them to a public repository.
+- Stable vehicle power, a safely parked vehicle, the vehicle key, and enough time to complete a full sleep cycle and testing.
+
+Internet access is needed beforehand to obtain the repositories and release files. The actual in-car installation can use the prepared local archive; it does not require downloading packages from the internet while connected to the NAC.
+
+## Setup
+
+1. Install/verify the local command-line prerequisites on the laptop. No Ghidra, Homebrew packages or compiler is required for the documented installation procedure.
+2. Create the local workspace and private backup folder. Reuse existing clones/worktrees rather than cloning over them.
 
 ```bash
 mkdir -p ~/desktop/playground
 cd ~/desktop/playground
-git clone https://github.com/Ntrakiyski/car-nac.git
+if [ ! -d car-nac/.git ]; then
+  git clone https://github.com/Ntrakiyski/car-nac.git
+fi
 mkdir -p Nac-private
 chmod 700 Nac-private
-cd car-nac
-mkdir -p workspace
-cd workspace
-git clone https://github.com/Omelnyk55/nac_unchained.git
+mkdir -p car-nac/workspace
+cd car-nac/workspace
+if [ ! -d nac_unchained/.git ]; then
+  git clone https://github.com/Omelnyk55/nac_unchained.git
+fi
 cd nac_unchained
-git worktree add --detach ../nac-fullscreen-v318 091eea6
+if [ ! -d ../nac-fullscreen-v318/.git ]; then
+  git worktree add --detach ../nac-fullscreen-v318 091eea6
+fi
 cd ../nac-fullscreen-v318
 git rev-parse --short HEAD
 cat 03_True_Fullscreen/payload/config
 tar -czf /tmp/nac-fullscreen-v318.tar.gz 03_True_Fullscreen _framework
 shasum -a 256 /tmp/nac-fullscreen-v318.tar.gz
 ```
+
+3. Keep the generated archive and private backups on the laptop. Do not put the archive, binary backups or NAC inventory into the public Git repository. Record the archive SHA-256 so the copy transferred to the NAC can be checked byte-for-byte.
+
+## Category 1 — Before plugging the ESP32 into the vehicle
+
+1. Confirm normal wired CarPlay works with the intended iPhone and data cable. Record firmware and display configuration.
+2. Prepare the ESP32 using the upstream [Open My NAC documentation](https://github.com/ludwig-v/open-my-nac), using the correct board and release. The successful session used v1.6.0. Use only on equipment you own or are authorized to service. Initial flashing commands were not captured in this runbook; follow the release-specific upstream instructions rather than guessing flash offsets.
+3. Confirm the local v3.18 worktree and archive from the Setup section are ready. Verify the pinned commit is `091eea6` and the configuration matches the values below.
 
 4. Verify configuration: AA_CFG=1, AA_LOW_RES=0, PATCH_AAP=1, PATCH_HMI=1, SIDEBARS=1, CARPLAY_FULLSCREEN=1, CARPLAY_LOW_RES=0, CARPLAY_WIDTH=1920, CARPLAY_BWB_OFF=0. Android Auto dependencies are intentionally included because this version requires them for the side panels. Do not substitute the newer opaque packed installer.
 
