@@ -2,7 +2,7 @@
 
 ## 0. Stop conditions
 
-Only proceed on a vehicle you own or are authorized to service. Confirm the NAC Wave 4 hardware, installed firmware (44.07.33.32 or 44.06.44.22 for feature 03), stable power, a recoverable baseline, and a secure administrative access plan. Park safely; if the engine runs, work outside. Do not proceed when any of these are unknown.
+Only proceed on a vehicle you own or are authorized to service. Confirm the NAC Wave 4 hardware, installed firmware, stable power, a recoverable baseline, and a secure administrative access plan. Park safely; if the engine runs, work outside. Do not proceed when any of these are unknown. See [RECOVERY.md](RECOVERY.md): there is no 100% byte-for-byte rollback guarantee.
 
 ## 1. Prepare at home
 
@@ -49,13 +49,25 @@ Only checkout the reviewed revision when the working tree is clean. Flash using 
 bash scripts/flash-open-my-nac.sh /dev/cu.usbmodemXXXX
 ```
 
-It checks the target port, expected upstream revision and prebuilt files, reads flash ID, and requires typing FLASH. The upstream flashing command writes four images at offsets 0x0, 0x8000, 0xf000 and 0x20000. Expect four `Hash of data verified.` confirmations. It flashes the ESP32 only, not the vehicle. Do not connect it to the car until the NAC firmware and recovery/security plan have been confirmed.
+It checks the target port, expected upstream revision and prebuilt files, reads flash ID, and requires typing FLASH. The upstream flashing command writes four images at offsets 0x0, 0x8000, 0xf000 and 0x20000. Expect four `Hash of data verified.` confirmations. It flashes the ESP32 only, not the vehicle.
 
-## 3. Vehicle and access
+## 3. Understand the vehicle-side effect before connecting
 
-On the Peugeot display open Settings > Options > System settings > System information. Record the actual software version locally, alongside the display and hardware revision if available. Use a qualified technician or the upstream project's documented procedure for authorized access. Open My NAC alters the original Linux system and can leave passwordless root SSH; do not expose it to untrusted Wi-Fi. Secure the service before using network tools. Verify recovery options first: an image backup after administrative access is not a pristine pre-jailbreak backup.
+Open My NAC is an exploit-based root-access tool, not a passive diagnostic dongle. The ESP32 enumerates as a crafted USB serial device. The upstream project says the NAC's USB-serial driver is exploited to obtain root, then the tool installs SSH/support files, adjusts firewall access and reboots the NAC. It does not claim to rewrite factory applications or the signed bootloader/kernel, but it does modify the NAC root filesystem. The NAC's USB hub thread may be wedged for the remainder of that boot; the upstream README describes one exploit attempt per NAC boot.
 
-## 4. Backup tooling
+The ESP32 first provides its Wi-Fi network. The documented procedure then has the NAC join `OPEN-MY-NAC`; the project says this association triggers the automated install. Do not join that network unless you have deliberately decided to proceed and accept the risk.
+
+After installation, SSH on port 22 is passwordless root by default. Do not connect this NAC/ESP network to your home, office or public network. Secure SSH and firewall access before exposing it to any other network. If you cannot confidently administer Linux SSH and firewall settings, have a qualified technician handle this stage.
+
+## 4. Firmware compatibility and recovery
+
+Check the installed firmware on the vehicle screen; do not infer it from an update offered by Peugeot Update.
+
+For NAC Unchained feature 03, the current upstream `about.txt` lists 44.07.33.32 and 44.06.44.22. However, the current `_framework/fw-detect.sh` labels 44.07.33.32 **tested** and 44.06.44.22 **untested**. If the car is on 44.06.44.22, stop before feature 03 and seek explicit maintainer confirmation or live-vehicle test evidence.
+
+There is no 100% exact-state rollback guarantee. The upstream Open My NAC README describes reverting root with an official firmware package matching the exact hardware reference. Treat this as a recovery route, not proof that every personal setting, pairing, navigation datum or vehicle configuration will be restored identically. The NAC Toolbox backup can only be made after SSH has been established; it is not a pristine pre-jailbreak backup. See [RECOVERY.md](RECOVERY.md).
+
+## 5. Backup tooling
 
 The upstream manager is officially Windows-hosted. Its Python backup CLI is a candidate for macOS, not a verified supported platform. Review its dependency/build hook before installing.
 
@@ -86,7 +98,7 @@ bash scripts/verify-backup.sh "/path/to/backup"
 
 Keep copies offline; do not commit them. A successful hash does not guarantee a consistent or restorable live-system snapshot.
 
-## 5. Fullscreen feature
+## 6. Fullscreen feature
 
 Review upstream feature 03 installer, firmware detection, framework, payload and uninstaller together at the recorded revision. The installer writes persistent files and services. Do not mix other authors' patches. Use the upstream documented file-transfer and installation procedure only after compatibility, security, backup and recovery gates pass. The entire NAC_UNCHAINED folder, including _framework, is required. The README uses /var/temp/NAC_UNCHAINED while community posts use /var/tmp/NAC_UNCHAINED; inspect the actual filesystem and do not assume equivalence.
 
@@ -98,19 +110,15 @@ sh install-all.sh 03
 
 Read firmware confirmation and every line of output. Do not override detection or reboot a partially failed installation just to see what happens. Follow the author's rollback instructions and qualified recovery support. Only feature 03 is in scope initially.
 
-## 6. Acceptance and rollback
+## 7. Acceptance and rollback
 
-See [RECOVERY.md](RECOVERY.md). Test while parked. The upstream uninstaller for feature 03 is:
+See [RECOVERY.md](RECOVERY.md). Test while parked. The upstream feature-03 uninstaller is:
 
 ```sh
 sh uninstall-all.sh 03
 ```
 
 It removes the feature, not necessarily SSH or the jailbreak. Confirm whether authorized administrative access should be removed after the work. Do not blindly restore raw flash or modify bootloader/kernel.
-
-## Security note
-
-Open My NAC's current README says the resulting NAC exposes SSH on port 22 with no password by default. Anyone who can reach that network can obtain a root shell. Do not bridge the NAC/ESP network to your home or public network. Before connecting it to any other network, secure SSH with key-only access or an appropriate password and firewall policy, and verify that the security change works. If you cannot confidently administer Linux SSH and firewall settings, have a qualified technician handle this stage.
 
 ## Sources
 
